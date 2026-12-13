@@ -9,6 +9,8 @@ import com.songly.community.CommunityBanAppealSubmittedEvent;
 import com.songly.community.CommunityBanLiftedEvent;
 import com.songly.community.CommunityMemberBannedEvent;
 import com.songly.community.CommunityMemberRoleChangedEvent;
+import com.songly.content.CommentRemovedEvent;
+import com.songly.content.CommentReportDismissedEvent;
 import com.songly.content.CommunityCommentRemovedEvent;
 import com.songly.content.CommunityPostRemovedEvent;
 import com.songly.content.PostRemovedEvent;
@@ -63,7 +65,23 @@ class ModerationLogEventListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onCommunityCommentRemoved(CommunityCommentRemovedEvent event) {
 		moderationLogService.record(ModerationAction.COMMUNITY_COMMENT_REMOVED, event.communityId(),
-				event.commentAuthorId(), event.moderatorId(), null, null, event.occurredAt());
+				event.commentAuthorId(), event.moderatorId(), null, event.reporterIds().size(), event.occurredAt());
+		event.reporterIds().forEach(reporterId -> moderationLogService.record(ModerationAction.COMMENT_REPORT_UPHELD,
+				event.communityId(), reporterId, event.moderatorId(), null, null, event.occurredAt()));
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentRemoved(CommentRemovedEvent event) {
+		moderationLogService.record(ModerationAction.COMMENT_REMOVED, null, event.commentAuthorId(),
+				event.moderatorId(), null, event.reporterIds().size(), event.occurredAt());
+		event.reporterIds().forEach(reporterId -> moderationLogService.record(ModerationAction.COMMENT_REPORT_UPHELD,
+				null, reporterId, event.moderatorId(), null, null, event.occurredAt()));
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReportDismissed(CommentReportDismissedEvent event) {
+		moderationLogService.record(ModerationAction.COMMENT_REPORT_DISMISSED, event.communityId(), event.reporterId(),
+				event.moderatorId(), null, null, event.occurredAt());
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

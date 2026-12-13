@@ -142,6 +142,12 @@ class PushNotifier implements AutoCloseable {
 			case POST_REPORT_DISMISSED -> new Text(APP_NAME, "Moderacja nie uwzględniła Twojego zgłoszenia");
 			case POST_REPORTED -> new Text(APP_NAME, "Nowe zgłoszenie posta do rozpatrzenia przez administrację");
 			case POST_REMOVED -> new Text(APP_NAME, "Administracja usunęła Twój post");
+			case COMMUNITY_COMMENT_REPORTED -> new Text(APP_NAME, "Nowe zgłoszenie komentarza do rozpatrzenia");
+			case COMMENT_REPORTED ->
+				new Text(APP_NAME, "Nowe zgłoszenie komentarza do rozpatrzenia przez administrację");
+			case COMMENT_REPORT_DISMISSED ->
+				new Text(APP_NAME, "Moderacja nie uwzględniła Twojego zgłoszenia komentarza");
+			case COMMENT_REMOVED -> new Text(APP_NAME, "Administracja usunęła Twój komentarz");
 		};
 	}
 

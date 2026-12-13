@@ -116,6 +116,14 @@ class PostController {
 		contentService.reportPost(postId, currentUserId(authentication), request.reason(), request.details());
 	}
 
+	@PostMapping("/{postId}/comments/{commentId}/reports")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	void reportComment(Authentication authentication, @PathVariable UUID postId, @PathVariable UUID commentId,
+			@Valid @RequestBody ReportPostRequest request) {
+		contentService.reportComment(postId, commentId, currentUserId(authentication), request.reason(),
+				request.details());
+	}
+
 	@GetMapping("/{postId}/comments")
 	Page<CommentResponse> listComments(Authentication authentication, @PathVariable UUID postId,
 			@PageableDefault(size = 20) Pageable pageable) {

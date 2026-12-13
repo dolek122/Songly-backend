@@ -174,23 +174,55 @@ class ContentService {
 		if (post.getAuthorId().equals(reporterId)) {
 			throw new CannotReportOwnPostException();
 		}
-		if (post.getCommunityId() != null && communityMembership.isBanned(post.getCommunityId(), reporterId)) {
-			meterRegistry.counter(REPORT_REJECTED_METRIC, "reason", "banned").increment();
-			throw new BannedFromCommunityException();
-		}
-		if (reportRepository.existsByPostIdAndReporterId(postId, reporterId)) {
+		rejectIfBanned(post, reporterId);
+		if (reportRepository.existsByPostIdAndCommentIdIsNullAndReporterId(postId, reporterId)) {
 			throw new PostAlreadyReportedException();
 		}
-		if (reportRepository.countByReporterIdAndCreatedAtAfter(reporterId,
-				Instant.now().minus(reportProperties.getWindow())) >= effectiveReportLimit(reporterId)) {
-			meterRegistry.counter(REPORT_REJECTED_METRIC, "reason", "rate-limit").increment();
-			throw new ReportRateLimitExceededException();
-		}
-		boolean firstReport = !reportRepository.existsByPostIdAndStatus(postId, ReportStatus.PENDING);
+		rejectIfOverReportLimit(reporterId);
+		boolean firstReport = !reportRepository.existsByPostIdAndCommentIdIsNullAndStatus(postId, ReportStatus.PENDING);
 		Instant now = Instant.now();
 		reportRepository.save(new PostReport(UUID.randomUUID(), postId, reporterId, reason, details, now));
 		if (firstReport) {
 			eventPublisher.publishEvent(new PostReportedEvent(post.getCommunityId(), postId, reporterId, now));
+		}
+	}
+
+	@Transactional
+	void reportComment(UUID postId, UUID commentId, UUID reporterId, ReportReason reason, String details) {
+		Set<UUID> hiddenAuthors = hiddenAuthorsFor(reporterId);
+		Post post = visiblePost(postId, hiddenAuthors);
+		Comment comment = commentRepository.findById(commentId)
+				.filter(c -> c.getPostId().equals(postId) && !hiddenAuthors.contains(c.getAuthorId()))
+				.orElseThrow(CommentNotFoundException::new);
+		if (comment.getAuthorId().equals(reporterId)) {
+			throw new CannotReportOwnCommentException();
+		}
+		rejectIfBanned(post, reporterId);
+		if (reportRepository.existsByCommentIdAndReporterId(commentId, reporterId)) {
+			throw new CommentAlreadyReportedException();
+		}
+		rejectIfOverReportLimit(reporterId);
+		boolean firstReport = !reportRepository.existsByCommentIdAndStatus(commentId, ReportStatus.PENDING);
+		Instant now = Instant.now();
+		reportRepository.save(new PostReport(UUID.randomUUID(), postId, commentId, reporterId, reason, details, now));
+		if (firstReport) {
+			eventPublisher
+					.publishEvent(new CommentReportedEvent(post.getCommunityId(), postId, commentId, reporterId, now));
+		}
+	}
+
+	private void rejectIfBanned(Post post, UUID reporterId) {
+		if (post.getCommunityId() != null && communityMembership.isBanned(post.getCommunityId(), reporterId)) {
+			meterRegistry.counter(REPORT_REJECTED_METRIC, "reason", "banned").increment();
+			throw new BannedFromCommunityException();
+		}
+	}
+
+	private void rejectIfOverReportLimit(UUID reporterId) {
+		if (reportRepository.countByReporterIdAndCreatedAtAfter(reporterId,
+				Instant.now().minus(reportProperties.getWindow())) >= effectiveReportLimit(reporterId)) {
+			meterRegistry.counter(REPORT_REJECTED_METRIC, "reason", "rate-limit").increment();
+			throw new ReportRateLimitExceededException();
 		}
 	}
 
@@ -226,9 +258,13 @@ class ContentService {
 		}
 		Map<UUID, PostResponse> posts = toResponses(postRepository.findAllById(postIds), requesterId, Set.of()).stream()
 				.collect(Collectors.toMap(PostResponse::id, Function.identity()));
-		Map<UUID, Long> counts = reportRepository.countByPostIdIn(postIds, ReportStatus.PENDING).stream()
-				.collect(Collectors.toMap(PostReportRepository.PostIdCount::getPostId,
-						PostReportRepository.PostIdCount::getReportCount));
+		List<Comment> reportedComments = commentRepository.findAllById(
+				page.getContent().stream().map(PostReport::getCommentId).filter(Objects::nonNull).distinct().toList());
+		Map<UUID, CommentResponse> comments = reportedComments.stream().map(commentMapper(reportedComments))
+				.collect(Collectors.toMap(CommentResponse::id, Function.identity()));
+		Map<ReportTarget, Long> counts = reportRepository.countByTargetIn(postIds, ReportStatus.PENDING).stream()
+				.collect(Collectors.toMap(count -> new ReportTarget(count.getPostId(), count.getCommentId()),
+						PostReportRepository.TargetCount::getReportCount));
 		Set<UUID> reporterIds = page.getContent().stream().map(PostReport::getReporterId).collect(Collectors.toSet());
 		Map<UUID, String> reporterNames = profileDirectory.displayNames(reporterIds);
 		Instant since = historyCutoff();
@@ -236,11 +272,16 @@ class ContentService {
 		Map<UUID, Long> dismissed = decisionCounts(communityId, ReporterDecisionOutcome.DISMISSED, reporterIds, since);
 		return page.map(report -> {
 			UUID reporterId = report.getReporterId();
+			ReportTarget target = new ReportTarget(report.getPostId(), report.getCommentId());
 			return new PostReportResponse(report.getId(), report.getReason(), report.getDetails(), reporterId,
-					reporterNames.get(reporterId), report.getCreatedAt(), counts.getOrDefault(report.getPostId(), 0L),
+					reporterNames.get(reporterId), report.getCreatedAt(), counts.getOrDefault(target, 0L),
 					upheld.getOrDefault(reporterId, 0L).intValue(), dismissed.getOrDefault(reporterId, 0L).intValue(),
-					posts.get(report.getPostId()));
+					posts.get(report.getPostId()),
+					report.getCommentId() == null ? null : comments.get(report.getCommentId()));
 		});
+	}
+
+	private record ReportTarget(UUID postId, UUID commentId) {
 	}
 
 	private Map<UUID, Long> decisionCounts(UUID communityId, ReporterDecisionOutcome outcome, Set<UUID> reporterIds,
@@ -275,8 +316,13 @@ class ContentService {
 		Instant now = Instant.now();
 		report.dismiss(reviewerId, now);
 		recordDecision(report.getReporterId(), communityId, ReporterDecisionOutcome.DISMISSED, now);
-		eventPublisher.publishEvent(
-				new PostReportDismissedEvent(communityId, report.getPostId(), report.getReporterId(), reviewerId, now));
+		if (report.getCommentId() == null) {
+			eventPublisher.publishEvent(new PostReportDismissedEvent(communityId, report.getPostId(),
+					report.getReporterId(), reviewerId, now));
+			return;
+		}
+		eventPublisher.publishEvent(new CommentReportDismissedEvent(communityId, report.getPostId(),
+				report.getCommentId(), report.getReporterId(), reviewerId, now));
 	}
 
 	@Transactional
@@ -293,6 +339,21 @@ class ContentService {
 		recordUpheldReports(null, reporterIds, now);
 		eventPublisher.publishEvent(new PostRemovedEvent(postId, post.getAuthorId(), adminId, reporterIds, now));
 		postRepository.delete(post);
+	}
+
+	@Transactional
+	void removePlatformComment(UUID commentId, UUID adminId) {
+		Comment comment = commentRepository.findByIdForUpdate(commentId).orElseThrow(CommentNotFoundException::new);
+		Post post = postRepository.findById(comment.getPostId()).orElseThrow(CommentNotFoundException::new);
+		if (post.getCommunityId() != null) {
+			throw new CommentInCommunityException();
+		}
+		Set<UUID> reporterIds = Set.copyOf(reportRepository.findReporterIdsByCommentId(commentId));
+		Instant now = Instant.now();
+		recordUpheldReports(null, reporterIds, now);
+		commentRepository.delete(comment);
+		eventPublisher.publishEvent(
+				new CommentRemovedEvent(post.getId(), commentId, comment.getAuthorId(), adminId, reporterIds, now));
 	}
 
 	private void recordUpheldReports(UUID communityId, Set<UUID> reporterIds, Instant now) {
@@ -371,10 +432,7 @@ class ContentService {
 		commentRepository.save(comment);
 		eventPublisher.publishEvent(
 				new PostCommentedEvent(postId, post.getAuthorId(), comment.getId(), authorId, comment.getCreatedAt()));
-		String displayName = profileDirectory.displayNames(Set.of(authorId)).get(authorId);
-		String avatarUrl = profileDirectory.avatarUrls(Set.of(authorId)).get(authorId);
-		return new CommentResponse(comment.getId(), postId, authorId, displayName, avatarUrl, comment.getContent(),
-				comment.getCreatedAt());
+		return commentMapper(List.of(comment)).apply(comment);
 	}
 
 	@Transactional(readOnly = true)
@@ -383,17 +441,21 @@ class ContentService {
 		visiblePost(postId, hiddenAuthors);
 		Page<Comment> page = commentRepository.findByPostIdAndAuthorIdNotInOrderByCreatedAtAsc(postId, hiddenAuthors,
 				pageable);
-		Set<UUID> authorIds = page.getContent().stream().map(Comment::getAuthorId).collect(Collectors.toSet());
+		return page.map(commentMapper(page.getContent()));
+	}
+
+	private Function<Comment, CommentResponse> commentMapper(Collection<Comment> comments) {
+		Set<UUID> authorIds = comments.stream().map(Comment::getAuthorId).collect(Collectors.toSet());
 		Map<UUID, String> names = profileDirectory.displayNames(authorIds);
 		Map<UUID, String> avatars = profileDirectory.avatarUrls(authorIds);
-		return page.map(comment -> new CommentResponse(comment.getId(), comment.getPostId(), comment.getAuthorId(),
+		return comment -> new CommentResponse(comment.getId(), comment.getPostId(), comment.getAuthorId(),
 				names.get(comment.getAuthorId()), avatars.get(comment.getAuthorId()), comment.getContent(),
-				comment.getCreatedAt()));
+				comment.getCreatedAt());
 	}
 
 	@Transactional
 	void deleteComment(UUID postId, UUID commentId, UUID requesterId) {
-		Comment comment = commentRepository.findById(commentId).filter(c -> c.getPostId().equals(postId))
+		Comment comment = commentRepository.findByIdForUpdate(commentId).filter(c -> c.getPostId().equals(postId))
 				.orElseThrow(CommentNotFoundException::new);
 		if (comment.getAuthorId().equals(requesterId)) {
 			commentRepository.delete(comment);
@@ -403,9 +465,12 @@ class ContentService {
 		if (!moderates(post, requesterId)) {
 			throw new NotResourceOwnerException();
 		}
+		Set<UUID> reporterIds = Set.copyOf(reportRepository.findReporterIdsByCommentId(commentId));
+		Instant now = Instant.now();
+		recordUpheldReports(post.getCommunityId(), reporterIds, now);
 		commentRepository.delete(comment);
 		eventPublisher.publishEvent(new CommunityCommentRemovedEvent(post.getCommunityId(), postId,
-				comment.getAuthorId(), requesterId, Instant.now()));
+				comment.getAuthorId(), requesterId, reporterIds, now));
 	}
 
 	@Transactional

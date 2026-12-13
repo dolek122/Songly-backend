@@ -5,6 +5,9 @@ import com.songly.community.CommunityBanAppealRejectedEvent;
 import com.songly.community.CommunityBanAppealSubmittedEvent;
 import com.songly.community.CommunityMemberBannedEvent;
 import com.songly.community.CommunityMemberJoinedEvent;
+import com.songly.content.CommentRemovedEvent;
+import com.songly.content.CommentReportDismissedEvent;
+import com.songly.content.CommentReportedEvent;
 import com.songly.content.CommunityCommentRemovedEvent;
 import com.songly.content.CommunityPostRemovedEvent;
 import com.songly.content.PostCommentedEvent;
@@ -82,6 +85,21 @@ class AnalyticsEventListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onPostRemoved(PostRemovedEvent event) {
 		analyticsService.record(AnalyticsEventType.POST_REMOVED, event.occurredAt());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReported(CommentReportedEvent event) {
+		analyticsService.record(AnalyticsEventType.COMMENT_FIRST_REPORTED, event.occurredAt());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReportDismissed(CommentReportDismissedEvent event) {
+		analyticsService.record(AnalyticsEventType.COMMENT_REPORT_DISMISSED, event.occurredAt());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentRemoved(CommentRemovedEvent event) {
+		analyticsService.record(AnalyticsEventType.COMMENT_REMOVED, event.occurredAt());
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

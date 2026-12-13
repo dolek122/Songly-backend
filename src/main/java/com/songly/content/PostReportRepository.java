@@ -20,14 +20,21 @@ interface PostReportRepository extends JpaRepository<PostReport, UUID> {
 	@Query("select r from PostReport r where r.id = :id")
 	Optional<PostReport> findByIdForUpdate(@Param("id") UUID id);
 
-	boolean existsByPostIdAndReporterId(UUID postId, UUID reporterId);
+	boolean existsByPostIdAndCommentIdIsNullAndReporterId(UUID postId, UUID reporterId);
 
-	boolean existsByPostIdAndStatus(UUID postId, ReportStatus status);
+	boolean existsByCommentIdAndReporterId(UUID commentId, UUID reporterId);
+
+	boolean existsByPostIdAndCommentIdIsNullAndStatus(UUID postId, ReportStatus status);
+
+	boolean existsByCommentIdAndStatus(UUID commentId, ReportStatus status);
 
 	long countByPostId(UUID postId);
 
-	@Query("select r.reporterId from PostReport r where r.postId = :postId")
+	@Query("select r.reporterId from PostReport r where r.postId = :postId and r.commentId is null")
 	List<UUID> findReporterIdsByPostId(@Param("postId") UUID postId);
+
+	@Query("select r.reporterId from PostReport r where r.commentId = :commentId")
+	List<UUID> findReporterIdsByCommentId(@Param("commentId") UUID commentId);
 
 	long countByReporterIdAndCreatedAtAfter(UUID reporterId, Instant createdAfter);
 
@@ -58,11 +65,10 @@ interface PostReportRepository extends JpaRepository<PostReport, UUID> {
 	Page<PostReport> findOutsideCommunitiesByStatus(@Param("status") ReportStatus status, Pageable pageable);
 
 	@Query("""
-			select r.postId as postId, count(r) as reportCount from PostReport r
-			where r.postId in :postIds and r.status = :status group by r.postId
+			select r.postId as postId, r.commentId as commentId, count(r) as reportCount from PostReport r
+			where r.postId in :postIds and r.status = :status group by r.postId, r.commentId
 			""")
-	java.util.List<PostIdCount> countByPostIdIn(@Param("postIds") java.util.Collection<UUID> postIds,
-			@Param("status") ReportStatus status);
+	List<TargetCount> countByTargetIn(@Param("postIds") Collection<UUID> postIds, @Param("status") ReportStatus status);
 
 	@Modifying(flushAutomatically = true)
 	@Query("delete from PostReport r where r.reporterId = :reporterId")
@@ -72,9 +78,11 @@ interface PostReportRepository extends JpaRepository<PostReport, UUID> {
 	@Query("update PostReport r set r.reviewedBy = null where r.reviewedBy = :reviewerId")
 	void clearReviewer(@Param("reviewerId") UUID reviewerId);
 
-	interface PostIdCount {
+	interface TargetCount {
 
 		UUID getPostId();
+
+		UUID getCommentId();
 
 		long getReportCount();
 	}
