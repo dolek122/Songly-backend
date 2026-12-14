@@ -19,6 +19,9 @@ class PostReport {
 	@Column(name = "post_id", nullable = false)
 	private UUID postId;
 
+	@Column(name = "comment_id")
+	private UUID commentId;
+
 	@Column(name = "reporter_id", nullable = false)
 	private UUID reporterId;
 
@@ -46,8 +49,14 @@ class PostReport {
 	}
 
 	PostReport(UUID id, UUID postId, UUID reporterId, ReportReason reason, String details, Instant createdAt) {
+		this(id, postId, null, reporterId, reason, details, createdAt);
+	}
+
+	PostReport(UUID id, UUID postId, UUID commentId, UUID reporterId, ReportReason reason, String details,
+			Instant createdAt) {
 		this.id = id;
 		this.postId = postId;
+		this.commentId = commentId;
 		this.reporterId = reporterId;
 		this.reason = reason;
 		this.details = details;
@@ -61,6 +70,10 @@ class PostReport {
 
 	UUID getPostId() {
 		return postId;
+	}
+
+	UUID getCommentId() {
+		return commentId;
 	}
 
 	UUID getReporterId() {

@@ -9,6 +9,9 @@ import com.songly.community.CommunityMemberBannedEvent;
 import com.songly.community.CommunityMemberJoinedEvent;
 import com.songly.community.CommunityMemberRoleChangedEvent;
 import com.songly.community.CommunityMembership;
+import com.songly.content.CommentRemovedEvent;
+import com.songly.content.CommentReportDismissedEvent;
+import com.songly.content.CommentReportedEvent;
 import com.songly.content.CommunityCommentRemovedEvent;
 import com.songly.content.CommunityPostRemovedEvent;
 import com.songly.content.PostCommentedEvent;
@@ -99,6 +102,12 @@ class NotificationEventListener {
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentRemoved(CommentRemovedEvent event) {
+		notificationService.record(event.commentAuthorId(), event.moderatorId(), NotificationType.COMMENT_REMOVED,
+				event.postId(), event.occurredAt());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onCommunityMemberRoleChanged(CommunityMemberRoleChangedEvent event) {
 		NotificationType type = event.moderationGranted()
 				? NotificationType.COMMUNITY_MODERATOR_GRANTED
@@ -152,6 +161,24 @@ class NotificationEventListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onPostReportDismissed(PostReportDismissedEvent event) {
 		notificationService.record(event.reporterId(), event.moderatorId(), NotificationType.POST_REPORT_DISMISSED,
+				event.postId(), event.occurredAt());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReported(CommentReportedEvent event) {
+		if (event.communityId() == null) {
+			adminDirectory.adminIds().forEach(adminId -> notificationService.record(adminId, event.reporterId(),
+					NotificationType.COMMENT_REPORTED, event.postId(), event.occurredAt()));
+			return;
+		}
+		communityMembership.moderatorIds(event.communityId())
+				.forEach(moderatorId -> notificationService.record(moderatorId, event.reporterId(),
+						NotificationType.COMMUNITY_COMMENT_REPORTED, event.postId(), event.occurredAt()));
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReportDismissed(CommentReportDismissedEvent event) {
+		notificationService.record(event.reporterId(), event.moderatorId(), NotificationType.COMMENT_REPORT_DISMISSED,
 				event.postId(), event.occurredAt());
 	}
 }

@@ -45,6 +45,12 @@ class PostReportAdminController {
 		contentService.removePlatformPost(postId, currentUserId(authentication));
 	}
 
+	@DeleteMapping("/comments/{commentId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void removeComment(Authentication authentication, @PathVariable UUID commentId) {
+		contentService.removePlatformComment(commentId, currentUserId(authentication));
+	}
+
 	private UUID currentUserId(Authentication authentication) {
 		return (UUID) authentication.getPrincipal();
 	}

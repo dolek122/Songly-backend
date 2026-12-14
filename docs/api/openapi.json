@@ -20,7 +20,7 @@
             "type" : "integer"
           },
           "type" : {
-            "enum" : [ "USER_REGISTERED", "POST_LIKED", "POST_COMMENTED", "POST_SHARED", "FRIEND_REQUEST_SENT", "FRIEND_REQUEST_ACCEPTED", "COMMUNITY_MEMBER_JOINED", "POST_FIRST_REPORTED", "POST_REPORT_DISMISSED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "COMMUNITY_BAN_ISSUED_PERMANENT", "COMMUNITY_BAN_ISSUED_TEMPORARY", "BAN_APPEAL_SUBMITTED", "BAN_APPEAL_ACCEPTED", "BAN_APPEAL_REJECTED", "POST_REMOVED" ],
+            "enum" : [ "USER_REGISTERED", "POST_LIKED", "POST_COMMENTED", "POST_SHARED", "FRIEND_REQUEST_SENT", "FRIEND_REQUEST_ACCEPTED", "COMMUNITY_MEMBER_JOINED", "POST_FIRST_REPORTED", "POST_REPORT_DISMISSED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "COMMUNITY_BAN_ISSUED_PERMANENT", "COMMUNITY_BAN_ISSUED_TEMPORARY", "BAN_APPEAL_SUBMITTED", "BAN_APPEAL_ACCEPTED", "BAN_APPEAL_REJECTED", "POST_REMOVED", "COMMENT_FIRST_REPORTED", "COMMENT_REPORT_DISMISSED", "COMMENT_REMOVED" ],
             "type" : "string"
           }
         },
@@ -602,7 +602,7 @@
       "ModerationLogEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "COMMUNITY_BAN_ISSUED", "COMMUNITY_BAN_LIFTED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "POST_REPORT_DISMISSED", "POST_REPORT_UPHELD", "COMMUNITY_BAN_APPEAL_SUBMITTED", "COMMUNITY_BAN_APPEAL_ACCEPTED", "COMMUNITY_BAN_APPEAL_REJECTED", "COMMUNITY_BAN_APPEAL_ESCALATED", "COMMUNITY_BAN_ESCALATION_ACCEPTED", "COMMUNITY_BAN_ESCALATION_REJECTED", "COMMUNITY_MODERATOR_GRANTED", "COMMUNITY_MODERATOR_REVOKED", "ACCOUNT_SUSPENDED", "ACCOUNT_SUSPENSION_LIFTED", "SUSPENSION_APPEAL_SUBMITTED", "SUSPENSION_APPEAL_ACCEPTED", "SUSPENSION_APPEAL_REJECTED", "PLATFORM_ADMIN_GRANTED", "PLATFORM_ADMIN_REVOKED", "POST_REMOVED" ],
+            "enum" : [ "COMMUNITY_BAN_ISSUED", "COMMUNITY_BAN_LIFTED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "POST_REPORT_DISMISSED", "POST_REPORT_UPHELD", "COMMUNITY_BAN_APPEAL_SUBMITTED", "COMMUNITY_BAN_APPEAL_ACCEPTED", "COMMUNITY_BAN_APPEAL_REJECTED", "COMMUNITY_BAN_APPEAL_ESCALATED", "COMMUNITY_BAN_ESCALATION_ACCEPTED", "COMMUNITY_BAN_ESCALATION_REJECTED", "COMMUNITY_MODERATOR_GRANTED", "COMMUNITY_MODERATOR_REVOKED", "ACCOUNT_SUSPENDED", "ACCOUNT_SUSPENSION_LIFTED", "SUSPENSION_APPEAL_SUBMITTED", "SUSPENSION_APPEAL_ACCEPTED", "SUSPENSION_APPEAL_REJECTED", "PLATFORM_ADMIN_GRANTED", "PLATFORM_ADMIN_REVOKED", "POST_REMOVED", "COMMENT_REMOVED", "COMMENT_REPORT_DISMISSED", "COMMENT_REPORT_UPHELD" ],
             "type" : "string"
           },
           "actorId" : {
@@ -661,7 +661,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "POST_LIKED", "POST_COMMENTED", "POST_SHARED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "COMMUNITY_MEMBER_JOINED", "COMMUNITY_BANNED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "COMMUNITY_POST_REPORTED", "BAN_ESCALATION_ACCEPTED", "BAN_ESCALATION_REJECTED", "POST_REPORT_DISMISSED", "BAN_APPEAL_SUBMITTED", "BAN_APPEAL_ACCEPTED", "BAN_APPEAL_REJECTED", "COMMUNITY_MODERATOR_GRANTED", "COMMUNITY_MODERATOR_REVOKED", "POST_REPORTED", "POST_REMOVED" ],
+            "enum" : [ "POST_LIKED", "POST_COMMENTED", "POST_SHARED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "COMMUNITY_MEMBER_JOINED", "COMMUNITY_BANNED", "COMMUNITY_POST_REMOVED", "COMMUNITY_COMMENT_REMOVED", "COMMUNITY_POST_REPORTED", "BAN_ESCALATION_ACCEPTED", "BAN_ESCALATION_REJECTED", "POST_REPORT_DISMISSED", "BAN_APPEAL_SUBMITTED", "BAN_APPEAL_ACCEPTED", "BAN_APPEAL_REJECTED", "COMMUNITY_MODERATOR_GRANTED", "COMMUNITY_MODERATOR_REVOKED", "POST_REPORTED", "POST_REMOVED", "COMMUNITY_COMMENT_REPORTED", "COMMENT_REPORTED", "COMMENT_REPORT_DISMISSED", "COMMENT_REMOVED" ],
             "type" : "string"
           }
         },
@@ -973,6 +973,9 @@
       },
       "PostReportResponse" : {
         "properties" : {
+          "comment" : {
+            "$ref" : "#/components/schemas/CommentResponse"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1458,6 +1461,29 @@
           "bearerAuth" : [ ]
         } ],
         "tags" : [ "community-admin-controller" ]
+      }
+    },
+    "/api/v1/admin/comments/{commentId}" : {
+      "delete" : {
+        "operationId" : "removeComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "post-report-admin-controller" ]
       }
     },
     "/api/v1/admin/communities/{communityId}/bans/{userId}" : {
@@ -3927,6 +3953,47 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "post-controller" ]
+      }
+    },
+    "/api/v1/posts/{postId}/comments/{commentId}/reports" : {
+      "post" : {
+        "operationId" : "reportComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "postId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportPostRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
           }
         },
         "security" : [ {

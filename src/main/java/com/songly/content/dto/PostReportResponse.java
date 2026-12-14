@@ -6,5 +6,5 @@ import java.util.UUID;
 
 public record PostReportResponse(UUID id, ReportReason reason, String details, UUID reporterId,
 		String reporterDisplayName, Instant createdAt, long reportCount, int reporterUpheldCount,
-		int reporterDismissedCount, PostResponse post) {
+		int reporterDismissedCount, PostResponse post, CommentResponse comment) {
 }

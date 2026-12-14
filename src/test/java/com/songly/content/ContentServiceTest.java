@@ -180,7 +180,7 @@ class ContentServiceTest {
 	void deleteComment_throws_whenCommentBelongsToDifferentPost() {
 		UUID commentId = UUID.randomUUID();
 		Comment comment = new Comment(commentId, UUID.randomUUID(), UUID.randomUUID(), "treść", Instant.now());
-		when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+		when(commentRepository.findByIdForUpdate(commentId)).thenReturn(Optional.of(comment));
 
 		assertThatThrownBy(() -> contentService.deleteComment(UUID.randomUUID(), commentId, comment.getAuthorId()))
 				.isInstanceOf(CommentNotFoundException.class);
@@ -191,7 +191,7 @@ class ContentServiceTest {
 		UUID postId = UUID.randomUUID();
 		UUID commentId = UUID.randomUUID();
 		Comment comment = new Comment(commentId, postId, UUID.randomUUID(), "treść", Instant.now());
-		when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+		when(commentRepository.findByIdForUpdate(commentId)).thenReturn(Optional.of(comment));
 		when(postRepository.findById(postId))
 				.thenReturn(Optional.of(new Post(postId, UUID.randomUUID(), "post", Instant.now(), null, null)));
 

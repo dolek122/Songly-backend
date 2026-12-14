@@ -10,6 +10,9 @@ import com.songly.community.CommunityBanAppealSubmittedEvent;
 import com.songly.community.CommunityDirectory;
 import com.songly.community.CommunityMemberBannedEvent;
 import com.songly.community.CommunityMembership;
+import com.songly.content.CommentRemovedEvent;
+import com.songly.content.CommentReportDismissedEvent;
+import com.songly.content.CommentReportedEvent;
 import com.songly.content.CommunityCommentRemovedEvent;
 import com.songly.content.CommunityPostRemovedEvent;
 import com.songly.content.PostRemovedEvent;
@@ -190,6 +193,20 @@ class ModerationNotificationMailer {
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentRemoved(CommentRemovedEvent event) {
+		sendTo(Set.of(event.commentAuthorId()), event.moderatorId(), MailCategory.DECISION_ABOUT_ME,
+				"Songly — Twój komentarz został usunięty", """
+						Cześć!
+
+						Administracja Songly usunęła Twój komentarz, bo naruszał zasady
+						serwisu.
+
+						Szczegóły znajdziesz w aplikacji, w skrzynce powiadomień.
+
+						Zespół Songly""");
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onCommunityPostRemoved(CommunityPostRemovedEvent event) {
 		String community = communityName(event.communityId());
 		sendTo(Set.of(event.postAuthorId()), event.moderatorId(), MailCategory.DECISION_ABOUT_ME,
@@ -242,6 +259,35 @@ class ModerationNotificationMailer {
 
 						Kolejne zgłoszenia tego samego posta nie wygenerują następnych
 						wiadomości — ich liczbę zobaczysz przy poście w kolejce.
+
+						Zespół Songly""".formatted(community));
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReported(CommentReportedEvent event) {
+		if (event.communityId() == null) {
+			sendToAdmins("report", event.reporterId(), "Songly — nowe zgłoszenie komentarza", """
+					Cześć!
+
+					Ktoś zgłosił komentarz w Songly. Zajrzyj do zgłoszeń w panelu
+					administracji w aplikacji, żeby je rozpatrzyć.
+
+					Kolejne zgłoszenia nie wygenerują następnych wiadomości przez
+					jakiś czas — ich liczbę zobaczysz przy komentarzu w kolejce.
+
+					Zespół Songly""");
+			return;
+		}
+		String community = communityName(event.communityId());
+		sendToModerators(event.communityId(), "report", event.reporterId(),
+				"Songly — nowe zgłoszenie w społeczności „%s”".formatted(community), """
+						Cześć!
+
+						W społeczności „%s” w Songly pojawiło się zgłoszenie komentarza.
+						Zajrzyj do kolejki zgłoszeń w aplikacji, żeby je rozpatrzyć.
+
+						Kolejne zgłoszenia tego samego komentarza nie wygenerują następnych
+						wiadomości — ich liczbę zobaczysz przy komentarzu w kolejce.
 
 						Zespół Songly""".formatted(community));
 	}
@@ -364,6 +410,36 @@ class ModerationNotificationMailer {
 
 						Moderacja społeczności „%s” w Songly obejrzała zgłoszony przez Ciebie
 						post i uznała, że może zostać.
+
+						Dziękujemy za zgłoszenie — to dzięki nim moderacja wie, czemu się
+						przyjrzeć, także wtedy, gdy decyzja jest inna, niż się spodziewasz.
+
+						Zespół Songly""".formatted(community));
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onCommentReportDismissed(CommentReportDismissedEvent event) {
+		if (event.communityId() == null) {
+			sendTo(Set.of(event.reporterId()), event.moderatorId(), MailCategory.DECISION_ABOUT_ME,
+					"Songly — Twoje zgłoszenie zostało rozpatrzone", """
+							Cześć!
+
+							Administracja Songly obejrzała zgłoszony przez Ciebie komentarz
+							i uznała, że może zostać.
+
+							Dziękujemy za zgłoszenie — to dzięki nim wiemy, czemu się
+							przyjrzeć, także wtedy, gdy decyzja jest inna, niż się spodziewasz.
+
+							Zespół Songly""");
+			return;
+		}
+		String community = communityName(event.communityId());
+		sendTo(Set.of(event.reporterId()), event.moderatorId(), MailCategory.DECISION_ABOUT_ME,
+				"Songly — Twoje zgłoszenie zostało rozpatrzone", """
+						Cześć!
+
+						Moderacja społeczności „%s” w Songly obejrzała zgłoszony przez Ciebie
+						komentarz i uznała, że może zostać.
 
 						Dziękujemy za zgłoszenie — to dzięki nim moderacja wie, czemu się
 						przyjrzeć, także wtedy, gdy decyzja jest inna, niż się spodziewasz.
