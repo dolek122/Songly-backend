@@ -31,7 +31,16 @@ class NowPlayingStreamHub {
 	}
 
 	SseEmitter subscribe(UUID userId) {
-		return register(userId, new SseEmitter(properties.getStream().getTimeout().toMillis()));
+		SseEmitter emitter = register(userId, new SseEmitter(properties.getStream().getTimeout().toMillis()));
+		// Spring wysyła nagłówki dopiero przy pierwszym zapisie: bez tego klient czekałby na otwarcie
+		// strumienia aż do pierwszego heartbeatu (do 20 s) i dopiero wtedy wiedział, że jest podłączony.
+		try {
+			emitter.send(SseEmitter.event().comment("connected"));
+		} catch (IOException | IllegalStateException ex) {
+			remove(userId, emitter);
+			throw new IllegalStateException("Nie udało się otworzyć strumienia SSE", ex);
+		}
+		return emitter;
 	}
 
 	SseEmitter register(UUID userId, SseEmitter emitter) {

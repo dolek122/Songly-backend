@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -242,7 +243,8 @@ class NowPlayingIntegrationTest extends AbstractIntegrationTest {
 
 		mockMvc.perform(get("/api/v1/now-playing/stream").header("Authorization", "Bearer " + viewer.accessToken()))
 				.andExpect(status().isOk())
-				.andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/event-stream")));
+				.andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/event-stream")))
+				.andExpect(content().string(org.hamcrest.Matchers.startsWith(":connected")));
 	}
 
 	@Test
