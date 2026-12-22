@@ -48,17 +48,17 @@ class FcmPushSenderTest {
 	}
 
 	private static PushMessage message() {
-		return new PushMessage("device-token", "Ola", "Polubienie Twojego posta", Map.of("type", "POST_LIKED"));
+		return new PushMessage("device-token", PushPlatform.ANDROID, "Ola", "Polubienie Twojego posta",
+				Map.of("type", "POST_LIKED"));
 	}
 
 	@Test
-	void sendsDataOnlyForAndroidAndAlertForIos() {
+	void sendsDataOnlyMessage() {
 		sender().send(message());
 
 		assertThat(lastAuth.get()).isEqualTo("Bearer access-token");
 		assertThat(lastBody.get()).contains("\"token\":\"device-token\"").contains("\"type\":\"POST_LIKED\"")
-				.contains("\"priority\":\"high\"").contains("\"alert\"").contains("\"title\":\"Ola\"")
-				.doesNotContain("\"notification\"");
+				.contains("\"priority\":\"high\"").doesNotContain("\"notification\"");
 	}
 
 	@Test

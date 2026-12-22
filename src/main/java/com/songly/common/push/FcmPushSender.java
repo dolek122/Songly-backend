@@ -24,9 +24,8 @@ class FcmPushSender implements PushSender {
 
 	@Override
 	public void send(PushMessage message) {
-		Map<String, Object> body = Map.of("message", Map.of("token", message.token(), "data", message.data(), "android",
-				Map.of("priority", "high"), "apns", Map.of("payload",
-						Map.of("aps", Map.of("alert", Map.of("title", message.title(), "body", message.body()))))));
+		Map<String, Object> body = Map.of("message",
+				Map.of("token", message.token(), "data", message.data(), "android", Map.of("priority", "high")));
 		try {
 			restClient.post().uri(sendPath).header("Authorization", "Bearer " + accessToken.get())
 					.contentType(MediaType.APPLICATION_JSON).body(body).retrieve()

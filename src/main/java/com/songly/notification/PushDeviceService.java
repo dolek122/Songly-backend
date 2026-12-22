@@ -1,5 +1,6 @@
 package com.songly.notification;
 
+import com.songly.common.push.PushPlatform;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -38,8 +39,8 @@ class PushDeviceService {
 	}
 
 	@Transactional(readOnly = true)
-	List<String> tokensOf(UUID userId) {
-		return repository.findByUserId(userId).stream().map(PushDevice::getToken).toList();
+	List<PushDevice> devicesOf(UUID userId) {
+		return repository.findByUserId(userId);
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)

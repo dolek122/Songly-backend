@@ -6,8 +6,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,8 +23,16 @@ class PushConfig {
 
 	private static final String FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 
+	private static final Logger log = LoggerFactory.getLogger(PushConfig.class);
+
 	@Bean
 	PushSender pushSender(PushProperties properties) {
+		PushSender android = androidSender(properties);
+		PushSender ios = iosSender(properties.getApns());
+		return message -> (message.platform() == PushPlatform.IOS ? ios : android).send(message);
+	}
+
+	private static PushSender androidSender(PushProperties properties) {
 		if (!"fcm".equalsIgnoreCase(properties.getProvider())) {
 			return new LoggingPushSender();
 		}
@@ -32,13 +43,34 @@ class PushConfig {
 		}
 		ServiceAccountCredentials credentials = serviceAccount(json);
 		GoogleCredentials scoped = credentials.createScoped(List.of(FCM_SCOPE));
+		return new FcmPushSender(restClient(properties.getFcmBaseUrl()), credentials.getProjectId(),
+				() -> accessToken(scoped));
+	}
 
+	private static PushSender iosSender(PushProperties.Apns apns) {
+		if (isBlank(apns.getPrivateKey())) {
+			log.info("Pushe na iOS wyłączone: brak songly.push.apns.private-key");
+			return new LoggingPushSender();
+		}
+		if (isBlank(apns.getKeyId()) || isBlank(apns.getTeamId()) || isBlank(apns.getTopic())) {
+			throw new IllegalStateException("songly.push.apns.private-key wymaga też songly.push.apns.key-id, team-id "
+					+ "i topic — bez nich APNs odrzuciłby każdy push");
+		}
+		ApnsProviderToken token = new ApnsProviderToken(apns.getPrivateKey(), apns.getKeyId(), apns.getTeamId(),
+				Clock.systemUTC());
+		return new ApnsPushSender(restClient(apns.getBaseUrl()), apns.getTopic(), token::current);
+	}
+
+	// Klient JDK domyślnie negocjuje HTTP/2, którego wymaga APNs.
+	private static RestClient restClient(String baseUrl) {
 		HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		requestFactory.setReadTimeout(Duration.ofSeconds(5));
-		RestClient restClient = RestClient.builder().baseUrl(properties.getFcmBaseUrl()).requestFactory(requestFactory)
-				.build();
-		return new FcmPushSender(restClient, credentials.getProjectId(), () -> accessToken(scoped));
+		return RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
+	}
+
+	private static boolean isBlank(String value) {
+		return value == null || value.isBlank();
 	}
 
 	private static ServiceAccountCredentials serviceAccount(String json) {

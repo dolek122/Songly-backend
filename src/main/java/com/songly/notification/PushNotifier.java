@@ -78,8 +78,8 @@ class PushNotifier implements AutoCloseable {
 	}
 
 	private void deliver(NotificationCreatedEvent event) {
-		List<String> tokens = devices.tokensOf(event.recipientId());
-		if (tokens.isEmpty()) {
+		List<PushDevice> targets = devices.devicesOf(event.recipientId());
+		if (targets.isEmpty()) {
 			return;
 		}
 		if (suspendedAccounts.suspendedUserIds().contains(event.recipientId())) {
@@ -92,11 +92,13 @@ class PushNotifier implements AutoCloseable {
 			return;
 		}
 		Text text = textFor(event);
+		// "message": treść, którą expo-notifications pokazuje dla wiadomości data-only.
 		Map<String, String> data = Map.of("type", event.type().name(), "notificationId",
 				event.notificationId().toString(), "resourceId", event.resourceId().toString(), "title", text.title(),
-				"body", text.body());
-		for (String token : tokens) {
-			deliverTo(event.recipientId(), new PushMessage(token, text.title(), text.body(), data));
+				"body", text.body(), "message", text.body());
+		for (PushDevice device : targets) {
+			deliverTo(event.recipientId(),
+					new PushMessage(device.getToken(), device.getPlatform(), text.title(), text.body(), data));
 		}
 	}
 
