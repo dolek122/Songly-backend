@@ -92,7 +92,7 @@ class PushNotifier implements AutoCloseable {
 			return;
 		}
 		Text text = textFor(event);
-		// "message" to treść, którą expo-notifications (aplikacja React Native) pokazuje dla wiadomości data-only.
+		// "message": treść, którą expo-notifications pokazuje dla wiadomości data-only.
 		Map<String, String> data = Map.of("type", event.type().name(), "notificationId",
 				event.notificationId().toString(), "resourceId", event.resourceId().toString(), "title", text.title(),
 				"body", text.body(), "message", text.body());
