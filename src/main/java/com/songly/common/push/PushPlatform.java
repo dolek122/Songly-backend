@@ -1,4 +1,4 @@
-package com.songly.notification;
+package com.songly.common.push;
 
 public enum PushPlatform {
 	ANDROID, IOS

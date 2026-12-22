@@ -1,6 +1,6 @@
 package com.songly.notification.dto;
 
-import com.songly.notification.PushPlatform;
+import com.songly.common.push.PushPlatform;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

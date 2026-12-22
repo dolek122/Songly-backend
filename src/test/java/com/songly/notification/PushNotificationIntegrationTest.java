@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.songly.AbstractIntegrationTest;
 import com.songly.common.push.PushMessage;
+import com.songly.common.push.PushPlatform;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,9 +48,13 @@ class PushNotificationIntegrationTest extends AbstractIntegrationTest {
 	}
 
 	private void registerDevice(TestUser user, String deviceToken) throws Exception {
+		registerDevice(user, deviceToken, PushPlatform.ANDROID);
+	}
+
+	private void registerDevice(TestUser user, String deviceToken, PushPlatform platform) throws Exception {
 		mockMvc.perform(put("/api/v1/notifications/push-devices").header("Authorization", "Bearer " + user.token())
 				.contentType(MediaType.APPLICATION_JSON).content("""
-						{"token":"%s","platform":"ANDROID"}""".formatted(deviceToken)))
+						{"token":"%s","platform":"%s"}""".formatted(deviceToken, platform)))
 				.andExpect(status().isNoContent());
 	}
 
@@ -92,6 +97,21 @@ class PushNotificationIntegrationTest extends AbstractIntegrationTest {
 		assertThat(push.body()).isEqualTo("Polubienie Twojego posta");
 		assertThat(push.data()).containsEntry("type", "POST_LIKED").containsEntry("resourceId", postId)
 				.containsKey("notificationId").containsEntry("message", "Polubienie Twojego posta");
+	}
+
+	@Test
+	void pushCarriesThePlatformOfEachDevice() throws Exception {
+		TestUser author = user("push-platform-author@songly.io");
+		TestUser fan = user("push-platform-fan@songly.io");
+		registerDevice(author, "push-platform-android", PushPlatform.ANDROID);
+		registerDevice(author, "push-platform-ios", PushPlatform.IOS);
+
+		like(fan, createPost(author));
+
+		assertThat(pushes.sentTo("push-platform-android")).extracting(PushMessage::platform)
+				.containsExactly(PushPlatform.ANDROID);
+		assertThat(pushes.sentTo("push-platform-ios")).extracting(PushMessage::platform)
+				.containsExactly(PushPlatform.IOS);
 	}
 
 	@Test

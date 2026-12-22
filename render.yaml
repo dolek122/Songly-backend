@@ -74,6 +74,12 @@ services:
         sync: false
       - key: FCM_CREDENTIALS_JSON
         sync: false
+      - key: APNS_PRIVATE_KEY
+        sync: false
+      - key: APNS_KEY_ID
+        sync: false
+      - key: APNS_TEAM_ID
+        sync: false
       - key: PASSWORD_RESET_URL
         sync: false
       - key: EMAIL_VERIFICATION_URL

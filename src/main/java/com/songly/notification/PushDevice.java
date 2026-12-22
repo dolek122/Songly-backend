@@ -1,5 +1,6 @@
 package com.songly.notification;
 
+import com.songly.common.push.PushPlatform;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -42,6 +43,10 @@ class PushDevice {
 
 	UUID getUserId() {
 		return userId;
+	}
+
+	PushPlatform getPlatform() {
+		return platform;
 	}
 
 	void assignTo(UUID userId, PushPlatform platform, Instant now) {
