@@ -31,6 +31,8 @@ class PushNotifier implements AutoCloseable {
 
 	private static final String APP_NAME = "Songly";
 
+	private static final String ANDROID_CHANNEL_ID = "default";
+
 	private static final int DELIVERY_THREADS = 2;
 
 	private static final int DELIVERY_QUEUE_CAPACITY = 1000;
@@ -95,7 +97,7 @@ class PushNotifier implements AutoCloseable {
 		// "message": treść, którą expo-notifications pokazuje dla wiadomości data-only.
 		Map<String, String> data = Map.of("type", event.type().name(), "notificationId",
 				event.notificationId().toString(), "resourceId", event.resourceId().toString(), "title", text.title(),
-				"body", text.body(), "message", text.body());
+				"body", text.body(), "message", text.body(), "channelId", ANDROID_CHANNEL_ID);
 		for (PushDevice device : targets) {
 			deliverTo(event.recipientId(),
 					new PushMessage(device.getToken(), device.getPlatform(), text.title(), text.body(), data));

@@ -96,7 +96,8 @@ class PushNotificationIntegrationTest extends AbstractIntegrationTest {
 		assertThat(push.title()).isEqualTo(fan.displayName());
 		assertThat(push.body()).isEqualTo("Polubienie Twojego posta");
 		assertThat(push.data()).containsEntry("type", "POST_LIKED").containsEntry("resourceId", postId)
-				.containsKey("notificationId").containsEntry("message", "Polubienie Twojego posta");
+				.containsKey("notificationId").containsEntry("message", "Polubienie Twojego posta")
+				.containsEntry("channelId", "default");
 	}
 
 	@Test
