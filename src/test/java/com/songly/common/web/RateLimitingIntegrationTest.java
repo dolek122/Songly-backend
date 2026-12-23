@@ -24,13 +24,13 @@ class RateLimitingIntegrationTest extends AbstractIntegrationTest {
 	void register_returnsTooManyRequests_afterLimitExceeded() throws Exception {
 		for (int i = 0; i < 2; i++) {
 			mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-					{"email":"rate-limit-%d@songly.io","password":"password123"}""".formatted(i)))
+					{"email":"rate-limit-%d@songly.io","password":"password123","termsAccepted":true}""".formatted(i)))
 					.andExpect(status().isAccepted());
 		}
 
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"rate-limit-3@songly.io","password":"password123"}""")).andExpect(status().isTooManyRequests())
-				.andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"))
+				{"email":"rate-limit-3@songly.io","password":"password123","termsAccepted":true}"""))
+				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"))
 				.andExpect(header().exists(HttpHeaders.RETRY_AFTER))
 				.andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/json;charset=UTF-8"))
 				.andExpect(jsonPath("$.message").value("Zbyt wiele żądań, spróbuj ponownie później"));

@@ -70,8 +70,8 @@ class ErrorHandlingIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void validationError_stillReportsFieldDetails() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"to-nie-jest-email","password":"krotkie"}""")).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+				{"email":"to-nie-jest-email","password":"krotkie","termsAccepted":true}"""))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 	}
 
 	@Test

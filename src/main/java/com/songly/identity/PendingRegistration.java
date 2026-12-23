@@ -29,6 +29,12 @@ class PendingRegistration {
 	@Column(name = "expires_at", nullable = false)
 	private Instant expiresAt;
 
+	@Column(name = "terms_version", length = 20)
+	private String termsVersion;
+
+	@Column(name = "terms_accepted_at")
+	private Instant termsAcceptedAt;
+
 	protected PendingRegistration() {
 	}
 
@@ -52,6 +58,19 @@ class PendingRegistration {
 
 	Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	String getTermsVersion() {
+		return termsVersion;
+	}
+
+	Instant getTermsAcceptedAt() {
+		return termsAcceptedAt;
+	}
+
+	void acceptTerms(String version, Instant at) {
+		this.termsVersion = version;
+		this.termsAcceptedAt = at;
 	}
 
 	boolean isExpired(Instant now) {
