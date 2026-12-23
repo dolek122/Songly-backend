@@ -1,5 +1,6 @@
 package com.songly.identity.security;
 
+import com.songly.legal.LegalDocuments;
 import com.songly.common.web.RateLimitingFilter;
 import com.songly.common.web.UserRateLimitingFilter;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +48,7 @@ class SecurityConfig {
 								"/api/v1/auth/password/reset")
 						.permitAll().requestMatchers("/api/v1/now-playing/spotify/callback").permitAll()
 						.requestMatchers("/account-deletion", "/account-deletion/confirm").permitAll()
+						.requestMatchers(LegalDocuments.TERMS_PATH, LegalDocuments.PRIVACY_PATH).permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
 						.requestMatchers("/actuator/prometheus", "/actuator/metrics/**").hasAuthority("ROLE_ADMIN")

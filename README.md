@@ -36,3 +36,9 @@ Testy integracyjne wymagają działającego Dockera. Formatowanie poprawia `./mv
 Zmienne środowiskowe: `.env.example`. Lokalnie nic nie trzeba ustawiać.
 
 Wdrożenie na Render według `render.yaml`. Sekrety (`sync: false`) ustawia się w panelu Rendera.
+
+Na produkcji backend nie wystartuje bez `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_ADDRESS` i `LEGAL_CONTACT_EMAIL`. Te dane pokazują strony `/terms` i `/privacy`.
+
+## Regulamin i polityka prywatności
+
+Teksty leżą w `src/main/resources/legal`. Po zmianie treści ustaw nową datę w `LegalDocuments.TERMS_VERSION`: widać ją na obu stronach i zapisujemy ją przy koncie jako zaakceptowaną wersję.

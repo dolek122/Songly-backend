@@ -23,7 +23,7 @@ class ModuleBoundariesTest {
 
 	static final String BASE = "com.songly";
 
-	private static final Set<String> DOMAIN_MODULES = Set.of("analytics", "community", "content", "identity",
+	private static final Set<String> DOMAIN_MODULES = Set.of("analytics", "community", "content", "identity", "legal",
 			"matching", "moderationlog", "notification", "nowplaying", "profile", "social");
 
 	private static boolean isPublishedApi(JavaClass target) {
@@ -76,8 +76,8 @@ class ModuleBoundariesTest {
 
 	@ArchTest
 	static final ArchRule moduly_nie_tworza_cykli = SlicesRuleDefinition.slices()
-			.matching(
-					BASE + ".(analytics|community|content|identity|matching|notification|nowplaying|profile|social)..")
+			.matching(BASE
+					+ ".(analytics|community|content|identity|legal|matching|notification|nowplaying|profile|social)..")
 			.should().beFreeOfCycles();
 
 	@ArchTest

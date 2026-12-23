@@ -1175,9 +1175,12 @@
             "maxLength" : 72,
             "minLength" : 8,
             "type" : "string"
+          },
+          "termsAccepted" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "email", "password" ],
+        "required" : [ "email", "password", "termsAccepted" ],
         "type" : "object"
       },
       "RemovePushDeviceRequest" : {

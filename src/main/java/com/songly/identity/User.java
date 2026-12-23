@@ -47,6 +47,12 @@ class User {
 	@Column(name = "suspension_appeal_status", length = 20)
 	private SuspensionAppealStatus suspensionAppealStatus;
 
+	@Column(name = "terms_version", length = 20)
+	private String termsVersion;
+
+	@Column(name = "terms_accepted_at")
+	private Instant termsAcceptedAt;
+
 	protected User() {
 	}
 
@@ -76,6 +82,19 @@ class User {
 
 	public boolean isAdmin() {
 		return admin;
+	}
+
+	String getTermsVersion() {
+		return termsVersion;
+	}
+
+	Instant getTermsAcceptedAt() {
+		return termsAcceptedAt;
+	}
+
+	void acceptTerms(String version, Instant at) {
+		this.termsVersion = version;
+		this.termsAcceptedAt = at;
 	}
 
 	void changePassword(String newPasswordHash) {

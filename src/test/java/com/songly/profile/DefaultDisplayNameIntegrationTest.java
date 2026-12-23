@@ -47,7 +47,8 @@ class DefaultDisplayNameIntegrationTest extends AbstractIntegrationTest {
 	private String registerWithoutNaming(String email) throws Exception {
 		mails.clearFor(email);
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"%s","password":"password123"}""".formatted(email))).andExpect(status().isAccepted());
+				{"email":"%s","password":"password123","termsAccepted":true}""".formatted(email)))
+				.andExpect(status().isAccepted());
 		MvcResult verified = mockMvc
 				.perform(post("/api/v1/auth/register/verify").contentType(MediaType.APPLICATION_JSON).content("""
 						{"token":"%s"}""".formatted(verificationTokenFor(email)))).andExpect(status().isOk())
