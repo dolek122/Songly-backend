@@ -37,6 +37,8 @@ Zmienne środowiskowe: `.env.example`. Lokalnie nic nie trzeba ustawiać.
 
 Wdrożenie na Render według `render.yaml`. Sekrety (`sync: false`) ustawia się w panelu Rendera.
 
+`WEB_APP_URL` to adres strony internetowej (kod w Songly-mobile, katalog `app/`): tylko z niego przeglądarka może wołać API i tam wraca łączenie ze Spotify rozpoczęte na stronie.
+
 Na produkcji backend nie wystartuje bez `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_ADDRESS` i `LEGAL_CONTACT_EMAIL`. Te dane pokazują strony `/terms` i `/privacy`.
 
 ## Regulamin i polityka prywatności

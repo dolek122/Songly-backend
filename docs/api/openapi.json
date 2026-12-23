@@ -3632,7 +3632,7 @@
         } ],
         "responses" : {
           "302" : {
-            "description" : "Przekierowanie do aplikacji z wynikiem w parametrze `result`: `authorized` z jednorazowym biletem w `ticket` (aplikacja kończy nim łączenie przez `POST /spotify/connect/complete`), `denied` (użytkownik odmówił zgody) albo `error` z kodem błędu w `code` (`INVALID_OAUTH_STATE`, `MUSIC_PROVIDER_ERROR`)"
+            "description" : "Przekierowanie do aplikacji albo na stronę (zależnie od `client` z `POST /spotify/connect`) z wynikiem w parametrze `result`: `authorized` z jednorazowym biletem w `ticket` (aplikacja kończy nim łączenie przez `POST /spotify/connect/complete`), `denied` (użytkownik odmówił zgody) albo `error` z kodem błędu w `code` (`INVALID_OAUTH_STATE`, `MUSIC_PROVIDER_ERROR`)"
           },
           "400" : {
             "content" : {
@@ -3651,6 +3651,17 @@
     "/api/v1/now-playing/spotify/connect" : {
       "post" : {
         "operationId" : "connect",
+        "parameters" : [ {
+          "description" : "Dokąd wrócić po autoryzacji: `app` — aplikacja mobilna, `web` — strona internetowa",
+          "in" : "query",
+          "name" : "client",
+          "required" : false,
+          "schema" : {
+            "default" : "app",
+            "enum" : [ "app", "web" ],
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {

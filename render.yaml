@@ -48,6 +48,8 @@ services:
         value: native
       - key: PRODUCTION_SECRETS_REQUIRED
         value: "true"
+      - key: WEB_APP_URL
+        sync: false
       - key: JWT_SECRET
         sync: false
       - key: NOW_PLAYING_TOKEN_KEY
