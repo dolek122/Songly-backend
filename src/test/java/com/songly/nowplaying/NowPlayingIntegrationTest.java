@@ -1,6 +1,7 @@
 package com.songly.nowplaying;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -91,9 +92,12 @@ class NowPlayingIntegrationTest extends AbstractIntegrationTest {
 	}
 
 	private String beginConnect(String accessToken) throws Exception {
-		MvcResult connect = mockMvc
-				.perform(post("/api/v1/now-playing/spotify/connect").header("Authorization", "Bearer " + accessToken))
-				.andExpect(status().isOk()).andReturn();
+		return beginConnect(accessToken, "app");
+	}
+
+	private String beginConnect(String accessToken, String client) throws Exception {
+		MvcResult connect = mockMvc.perform(post("/api/v1/now-playing/spotify/connect").param("client", client)
+				.header("Authorization", "Bearer " + accessToken)).andExpect(status().isOk()).andReturn();
 		String authorizeUrl = objectMapper.readTree(connect.getResponse().getContentAsString()).get("authorizeUrl")
 				.asText();
 		return UriComponentsBuilder.fromUriString(authorizeUrl).build().getQueryParams().getFirst("state");
@@ -119,6 +123,22 @@ class NowPlayingIntegrationTest extends AbstractIntegrationTest {
 		mockMvc.perform(get("/api/v1/now-playing/spotify/callback").param("code", "late-code").param("state", state))
 				.andExpect(header().string("Location",
 						"songly://now-playing/spotify?result=error&code=INVALID_OAUTH_STATE"));
+	}
+
+	@Test
+	void callback_redirectsToWebApp_whenConnectStartedInBrowser() throws Exception {
+		String accessToken = registerAndGetAccessToken("spotify-web@songly.io");
+		String deniedState = beginConnect(accessToken, "web");
+
+		mockMvc.perform(
+				get("/api/v1/now-playing/spotify/callback").param("error", "access_denied").param("state", deniedState))
+				.andExpect(status().isFound())
+				.andExpect(header().string("Location", "http://localhost:8081/now-playing/spotify?result=denied"));
+
+		mockMvc.perform(get("/api/v1/now-playing/spotify/callback").param("code", "auth-code").param("state",
+				beginConnect(accessToken, "web"))).andExpect(status().isFound())
+				.andExpect(header().string("Location",
+						startsWith("http://localhost:8081/now-playing/spotify?result=authorized&ticket=")));
 	}
 
 	@Test

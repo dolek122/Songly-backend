@@ -75,8 +75,8 @@ class NowPlayingService {
 		this.suspendedAccounts = suspendedAccounts;
 	}
 
-	String beginConnect(UUID userId) {
-		String state = randomToken();
+	String beginConnect(UUID userId, ConnectClient client) {
+		String state = client.markState(randomToken());
 		redisTemplate.opsForValue().set(STATE_KEY_PREFIX + state, userId.toString(), properties.getOauthStateTtl());
 		return musicProvider.buildAuthorizeUrl(state);
 	}

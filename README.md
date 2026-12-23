@@ -36,3 +36,5 @@ Testy integracyjne wymagają działającego Dockera. Formatowanie poprawia `./mv
 Zmienne środowiskowe: `.env.example`. Lokalnie nic nie trzeba ustawiać.
 
 Wdrożenie na Render według `render.yaml`. Sekrety (`sync: false`) ustawia się w panelu Rendera.
+
+`WEB_APP_URL` to adres strony internetowej (kod w Songly-mobile, katalog `app/`): tylko z niego przeglądarka może wołać API i tam wraca łączenie ze Spotify rozpoczęte na stronie.

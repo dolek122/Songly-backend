@@ -9,6 +9,8 @@ import com.songly.nowplaying.dto.NowPlayingStatusResponse;
 import com.songly.nowplaying.dto.UpdateNowPlayingSettingsRequest;
 import com.songly.common.web.ApiError;
 import com.songly.common.web.ApiException;
+import com.songly.common.web.WebAppProperties;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -38,26 +40,32 @@ import org.springframework.web.util.UriComponentsBuilder;
 class NowPlayingController {
 
 	private static final String MUSIC_PROVIDER_ERROR = "MUSIC_PROVIDER_ERROR";
+	private static final String WEB_RESULT_PATH = "/now-playing/spotify";
 
 	private final NowPlayingService nowPlayingService;
 	private final NowPlayingStreamHub streamHub;
 	private final NowPlayingProperties properties;
+	private final WebAppProperties webAppProperties;
 
 	NowPlayingController(NowPlayingService nowPlayingService, NowPlayingStreamHub streamHub,
-			NowPlayingProperties properties) {
+			NowPlayingProperties properties, WebAppProperties webAppProperties) {
 		this.nowPlayingService = nowPlayingService;
 		this.streamHub = streamHub;
 		this.properties = properties;
+		this.webAppProperties = webAppProperties;
 	}
 
 	@PostMapping("/spotify/connect")
 	@SecurityRequirement(name = "bearerAuth")
-	ConnectResponse connect(Authentication authentication) {
-		return new ConnectResponse(nowPlayingService.beginConnect(currentUserId(authentication)));
+	ConnectResponse connect(Authentication authentication,
+			@Parameter(description = "Dokąd wrócić po autoryzacji: `app` — aplikacja mobilna, `web` — strona internetowa", schema = @Schema(allowableValues = {
+					"app", "web"}, defaultValue = "app")) @RequestParam(defaultValue = "app") String client) {
+		ConnectClient connectClient = "web".equals(client) ? ConnectClient.WEB : ConnectClient.APP;
+		return new ConnectResponse(nowPlayingService.beginConnect(currentUserId(authentication), connectClient));
 	}
 
 	@GetMapping("/spotify/callback")
-	@ApiResponse(responseCode = "302", description = "Przekierowanie do aplikacji z wynikiem w parametrze `result`: "
+	@ApiResponse(responseCode = "302", description = "Przekierowanie do aplikacji albo na stronę (zależnie od `client` z `POST /spotify/connect`) z wynikiem w parametrze `result`: "
 			+ "`authorized` z jednorazowym biletem w `ticket` (aplikacja kończy nim łączenie przez "
 			+ "`POST /spotify/connect/complete`), `denied` (użytkownik odmówił zgody) albo `error` z kodem błędu "
 			+ "w `code` (`INVALID_OAUTH_STATE`, `MUSIC_PROVIDER_ERROR`)", content = @Content)
@@ -67,21 +75,24 @@ class NowPlayingController {
 		if (code == null) {
 			nowPlayingService.abandonConnect(state);
 			return "access_denied".equals(error)
-					? backToApp("denied", null, null)
-					: backToApp("error", "code", MUSIC_PROVIDER_ERROR);
+					? backToClient(state, "denied", null, null)
+					: backToClient(state, "error", "code", MUSIC_PROVIDER_ERROR);
 		}
 		String ticket;
 		try {
 			ticket = nowPlayingService.acceptAuthorization(state, code);
 		} catch (ApiException e) {
-			return backToApp("error", "code", e.getCode());
+			return backToClient(state, "error", "code", e.getCode());
 		}
-		return backToApp("authorized", "ticket", ticket);
+		return backToClient(state, "authorized", "ticket", ticket);
 	}
 
-	private ResponseEntity<Void> backToApp(String result, String paramName, String paramValue) {
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(properties.getConnectResultUrl())
-				.queryParam("result", result);
+	private ResponseEntity<Void> backToClient(String state, String result, String paramName, String paramValue) {
+		String resultUrl = switch (ConnectClient.ofState(state)) {
+			case APP -> properties.getConnectResultUrl();
+			case WEB -> webAppProperties.getAppUrl() + WEB_RESULT_PATH;
+		};
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(resultUrl).queryParam("result", result);
 		Optional.ofNullable(paramValue).ifPresent(value -> builder.queryParam(paramName, value));
 		URI location = builder.build().toUri();
 		return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
