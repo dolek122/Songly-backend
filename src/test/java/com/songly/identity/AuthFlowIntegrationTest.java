@@ -40,7 +40,13 @@ class AuthFlowIntegrationTest extends AbstractIntegrationTest {
 						{"refreshToken":"%s"}""".formatted(firstRefreshToken))).andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessToken").isNotEmpty()).andReturn();
 
-		String rotatedRefreshToken = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
+		String deliveredRefreshToken = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
+				.get("refreshToken").asText();
+
+		String rotatedRefreshToken = objectMapper.readTree(
+				mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("""
+						{"refreshToken":"%s"}""".formatted(deliveredRefreshToken))).andExpect(status().isOk())
+						.andReturn().getResponse().getContentAsString())
 				.get("refreshToken").asText();
 
 		mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("""
@@ -60,7 +66,8 @@ class AuthFlowIntegrationTest extends AbstractIntegrationTest {
 		registerAndVerify(email, "password123");
 
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"%s","password":"inne-haslo-123"}""".formatted(email))).andExpect(status().isAccepted());
+				{"email":"%s","password":"inne-haslo-123","termsAccepted":true}""".formatted(email)))
+				.andExpect(status().isAccepted());
 
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
 				{"email":"%s","password":"inne-haslo-123"}""".formatted(email))).andExpect(status().isUnauthorized());

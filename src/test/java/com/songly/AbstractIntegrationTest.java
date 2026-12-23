@@ -104,7 +104,8 @@ public abstract class AbstractIntegrationTest {
 	protected MvcResult registerAndVerify(String email, String password) throws Exception {
 		mails.clearFor(email);
 		sharedMockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"%s","password":"%s"}""".formatted(email, password))).andExpect(status().isAccepted());
+				{"email":"%s","password":"%s","termsAccepted":true}""".formatted(email, password)))
+				.andExpect(status().isAccepted());
 		MvcResult verified = sharedMockMvc
 				.perform(post("/api/v1/auth/register/verify").contentType(MediaType.APPLICATION_JSON).content("""
 						{"token":"%s"}""".formatted(verificationTokenFor(email)))).andExpect(status().isOk())

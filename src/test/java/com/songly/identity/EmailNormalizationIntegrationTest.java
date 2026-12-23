@@ -23,7 +23,7 @@ class EmailNormalizationIntegrationTest extends AbstractIntegrationTest {
 		mails.clearFor(normalized);
 
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"  Jan.Normalizacja@Songly.IO ","password":"password123"}"""))
+				{"email":"  Jan.Normalizacja@Songly.IO ","password":"password123","termsAccepted":true}"""))
 				.andExpect(status().isAccepted());
 		mockMvc.perform(post("/api/v1/auth/register/verify").contentType(MediaType.APPLICATION_JSON).content("""
 				{"token":"%s"}""".formatted(verificationTokenFor(normalized)))).andExpect(status().isOk());
@@ -41,7 +41,8 @@ class EmailNormalizationIntegrationTest extends AbstractIntegrationTest {
 		mails.clearFor(normalized);
 
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"Duplikat.Liter@songly.io","password":"inne-haslo-123"}""")).andExpect(status().isAccepted());
+				{"email":"Duplikat.Liter@songly.io","password":"inne-haslo-123","termsAccepted":true}"""))
+				.andExpect(status().isAccepted());
 
 		assertThat(mails.lastTo(normalized).subject()).contains("ktoś próbował założyć konto");
 	}

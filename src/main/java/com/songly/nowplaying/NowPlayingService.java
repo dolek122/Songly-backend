@@ -158,7 +158,8 @@ class NowPlayingService {
 
 	@Transactional(readOnly = true)
 	NowPlayingSettingsResponse getSettings(UUID userId) {
-		return new NowPlayingSettingsResponse(!preferenceRepository.existsByUserIdAndShareWithFriendsFalse(userId));
+		return new NowPlayingSettingsResponse(!preferenceRepository.existsByUserIdAndShareWithFriendsFalse(userId),
+				linkRepository.existsByUserIdAndProvider(userId, musicProvider.name()));
 	}
 
 	@Transactional

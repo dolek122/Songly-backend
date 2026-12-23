@@ -48,6 +48,35 @@ class SocialFlowIntegrationTest extends AbstractIntegrationTest {
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
 	}
 
+	private void expectFriendship(TestUser viewer, TestUser other, String expected) throws Exception {
+		mockMvc.perform(
+				get("/api/v1/friends/" + other.userId()).header("Authorization", "Bearer " + viewer.accessToken()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value(expected));
+	}
+
+	@Test
+	void friendshipStatus_followsTheRelationFromBothSides() throws Exception {
+		TestUser ada = registerUser("social-relation-ada@songly.io");
+		TestUser bono = registerUser("social-relation-bono@songly.io");
+		expectFriendship(ada, bono, "NONE");
+		expectFriendship(ada, ada, "NONE");
+
+		String requestId = sendRequest(ada, bono);
+		expectFriendship(ada, bono, "REQUEST_SENT");
+		expectFriendship(bono, ada, "REQUEST_RECEIVED");
+
+		mockMvc.perform(post("/api/v1/friends/requests/%s/accept".formatted(requestId)).header("Authorization",
+				"Bearer " + bono.accessToken())).andExpect(status().isOk());
+		expectFriendship(ada, bono, "FRIENDS");
+		expectFriendship(bono, ada, "FRIENDS");
+
+		mockMvc.perform(
+				delete("/api/v1/friends/" + bono.userId()).header("Authorization", "Bearer " + ada.accessToken()))
+				.andExpect(status().isNoContent());
+		expectFriendship(ada, bono, "NONE");
+		expectFriendship(bono, ada, "NONE");
+	}
+
 	@Test
 	void friendRequestFlow_sendAcceptListUnfriend() throws Exception {
 		TestUser ada = registerUser("social-ada@songly.io");

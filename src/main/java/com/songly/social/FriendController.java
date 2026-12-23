@@ -3,6 +3,7 @@ package com.songly.social;
 import com.songly.social.dto.FriendRequestDirection;
 import com.songly.social.dto.FriendRequestResponse;
 import com.songly.social.dto.FriendResponse;
+import com.songly.social.dto.FriendshipStatusResponse;
 import com.songly.social.dto.SendFriendRequestRequest;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -67,6 +68,11 @@ class FriendController {
 	@GetMapping
 	Page<FriendResponse> listFriends(Authentication authentication, @PageableDefault(size = 20) Pageable pageable) {
 		return socialGraphService.listFriends(currentUserId(authentication), pageable);
+	}
+
+	@GetMapping("/{userId}")
+	FriendshipStatusResponse friendshipStatus(Authentication authentication, @PathVariable UUID userId) {
+		return new FriendshipStatusResponse(socialGraphService.friendshipStatus(currentUserId(authentication), userId));
 	}
 
 	@DeleteMapping("/{userId}")

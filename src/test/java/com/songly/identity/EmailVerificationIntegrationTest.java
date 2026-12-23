@@ -1,14 +1,17 @@
 package com.songly.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.songly.AbstractIntegrationTest;
+import com.songly.legal.LegalDocuments;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +38,8 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
 
 	private void register(String email, String password) throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"%s","password":"%s"}""".formatted(email, password))).andExpect(status().isAccepted());
+				{"email":"%s","password":"%s","termsAccepted":true}""".formatted(email, password)))
+				.andExpect(status().isAccepted());
 	}
 
 	private void verify(String token, int expectedStatus) throws Exception {
@@ -164,7 +168,35 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void invalidPayload_isRejectedByValidation() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"to-nie-jest-email","password":"krotkie"}""")).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+				{"email":"to-nie-jest-email","password":"krotkie","termsAccepted":true}"""))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+	}
+
+	@Test
+	void registrationWithoutAcceptedTerms_isRejected_andSendsNoMail() throws Exception {
+		String email = "bez-regulaminu@songly.io";
+		for (String body : List.of("""
+				{"email":"%s","password":"password123"}""", """
+				{"email":"%s","password":"password123","termsAccepted":false}""")) {
+			mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+					.content(body.formatted(email))).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+					.andExpect(jsonPath("$.message").value(containsString("zaakceptuj regulamin")));
+		}
+
+		assertThat(mails.sentTo(email)).isEmpty();
+		assertThat(pendingRepository.findByEmail(email)).isEmpty();
+	}
+
+	@Test
+	void verifiedAccount_remembersWhichTermsWereAcceptedAndWhen() throws Exception {
+		String email = "regulamin@songly.io";
+		Instant before = Instant.now().minusSeconds(1);
+
+		registerAndVerify(email, "password123");
+
+		User user = userRepository.findByEmail(email).orElseThrow();
+		assertThat(user.getTermsVersion()).isEqualTo(LegalDocuments.TERMS_VERSION);
+		assertThat(user.getTermsAcceptedAt()).isBetween(before, user.getCreatedAt());
 	}
 }

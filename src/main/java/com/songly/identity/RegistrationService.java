@@ -2,6 +2,7 @@ package com.songly.identity;
 
 import com.songly.identity.dto.AuthTokensResponse;
 import com.songly.identity.dto.RegisterRequest;
+import com.songly.legal.LegalDocuments;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
@@ -75,6 +76,7 @@ class RegistrationService {
 			}
 			String reissuedToken = SecureTokens.generate();
 			existingPending.reissue(SecureTokens.hash(reissuedToken), now, now.plus(properties.getTtl()));
+			existingPending.acceptTerms(LegalDocuments.TERMS_VERSION, now);
 			registrationOutcome("resent").increment();
 			eventPublisher.publishEvent(
 					new RegistrationVerificationRequestedEvent(existingPending.getEmail(), reissuedToken));
@@ -82,8 +84,10 @@ class RegistrationService {
 		}
 
 		String token = SecureTokens.generate();
-		pendingRepository.save(new PendingRegistration(UUID.randomUUID(), request.email(), passwordHash,
-				SecureTokens.hash(token), now, now.plus(properties.getTtl())));
+		PendingRegistration registration = new PendingRegistration(UUID.randomUUID(), request.email(), passwordHash,
+				SecureTokens.hash(token), now, now.plus(properties.getTtl()));
+		registration.acceptTerms(LegalDocuments.TERMS_VERSION, now);
+		pendingRepository.save(registration);
 		registrationOutcome("pending").increment();
 		eventPublisher.publishEvent(new RegistrationVerificationRequestedEvent(request.email(), token));
 	}
@@ -112,6 +116,7 @@ class RegistrationService {
 		}
 
 		User user = new User(UUID.randomUUID(), pending.getEmail(), pending.getPasswordHash(), Instant.now());
+		user.acceptTerms(pending.getTermsVersion(), pending.getTermsAcceptedAt());
 		userRepository.save(user);
 		pendingRepository.delete(pending);
 

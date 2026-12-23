@@ -26,8 +26,10 @@ class PasswordByteLimitIntegrationTest extends AbstractIntegrationTest {
 
 	@Test
 	void registration_rejectsPasswordOverBcryptByteLimit() throws Exception {
-		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-				{"email":"password-bytes-register@songly.io","password":"%s"}""".formatted(TOO_MANY_BYTES)))
+		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"email":"password-bytes-register@songly.io","password":"%s","termsAccepted":true}"""
+						.formatted(TOO_MANY_BYTES)))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 	}
 

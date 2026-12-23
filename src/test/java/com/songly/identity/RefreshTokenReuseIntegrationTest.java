@@ -47,20 +47,72 @@ class RefreshTokenReuseIntegrationTest extends AbstractIntegrationTest {
 				{"refreshToken":"%s"}""".formatted(refreshToken))).andExpect(status().is(expectedStatus)).andReturn();
 	}
 
+	private String login(String email) throws Exception {
+		return refreshTokenOf(
+				mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+						{"email":"%s","password":"password123"}""".formatted(email))).andExpect(status().isOk())
+						.andReturn());
+	}
+
+	private void logout(String refreshToken) throws Exception {
+		mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON).content("""
+				{"refreshToken":"%s"}""".formatted(refreshToken))).andExpect(status().isNoContent());
+	}
+
+	private String rotateTwice(String refreshToken) throws Exception {
+		return refreshTokenOf(refresh(refreshTokenOf(refresh(refreshToken, 200)), 200));
+	}
+
+	@Test
+	void lostResponse_canBeRetriedWithTheSameToken_andOtherDevicesStaySignedIn() throws Exception {
+		String phone = register("retry-lost@songly.io");
+		String laptop = login("retry-lost@songly.io");
+
+		refresh(phone, 200);
+		refresh(phone, 200);
+		String delivered = refreshTokenOf(refresh(phone, 200));
+
+		refresh(delivered, 200);
+		refresh(laptop, 200);
+	}
+
+	@Test
+	void retriedToken_leavesOnlyTheNewestSessionUsable() throws Exception {
+		String shared = register("retry-stolen@songly.io");
+		String laptop = login("retry-stolen@songly.io");
+		String owner = refreshTokenOf(refresh(shared, 200));
+		String thief = refreshTokenOf(refresh(shared, 200));
+
+		refresh(owner, 401);
+
+		refresh(thief, 401);
+		refresh(laptop, 401);
+	}
+
+	@Test
+	void retryIsRefused_afterTheUserLoggedOut() throws Exception {
+		String phone = register("retry-logout@songly.io");
+		refresh(phone, 200);
+
+		logout(phone);
+
+		refresh(phone, 401);
+	}
+
 	@Test
 	void replayingAConsumedToken_killsTheSessionItWasRotatedInto() throws Exception {
 		String stolen = register("reuse-core@songly.io");
-		String rotated = refreshTokenOf(refresh(stolen, 200));
+		String current = rotateTwice(stolen);
 
 		refresh(stolen, 401);
 
-		refresh(rotated, 401);
+		refresh(current, 401);
 	}
 
 	@Test
 	void reuseIsStillDetected_afterSessionCleanupRan() throws Exception {
 		String stolen = register("reuse-after-cleanup@songly.io");
-		String rotated = refreshTokenOf(refresh(stolen, 200));
+		String current = rotateTwice(stolen);
 		Instant now = Instant.now();
 		jdbcTemplate.update("UPDATE sessions SET revoked_at = ? WHERE refresh_token_hash = ?",
 				now.minus(8, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC), SecureTokens.hash(stolen));
@@ -68,13 +120,13 @@ class RefreshTokenReuseIntegrationTest extends AbstractIntegrationTest {
 		sessionRepository.deleteDeadSessions(now.minus(7, ChronoUnit.DAYS), 5_000);
 
 		refresh(stolen, 401);
-		refresh(rotated, 401);
+		refresh(current, 401);
 	}
 
 	@Test
 	void reuseResponse_looksExactlyLikeAnyOtherBadToken() throws Exception {
 		String stolen = register("reuse-opaque@songly.io");
-		refresh(stolen, 200);
+		rotateTwice(stolen);
 
 		MvcResult reuse = refresh(stolen, 401);
 		MvcResult garbage = refresh("zupelnie-nieistniejacy-token", 401);
@@ -88,13 +140,9 @@ class RefreshTokenReuseIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void reuseRevokesSessionsFromEveryDevice() throws Exception {
 		String phone = register("reuse-devices@songly.io");
-		MvcResult loginResult = mockMvc
-				.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
-						{"email":"reuse-devices@songly.io","password":"password123"}""")).andExpect(status().isOk())
-				.andReturn();
-		String laptop = refreshTokenOf(loginResult);
+		String laptop = login("reuse-devices@songly.io");
 
-		refresh(phone, 200);
+		rotateTwice(phone);
 		refresh(phone, 401);
 
 		refresh(laptop, 401);
@@ -103,7 +151,7 @@ class RefreshTokenReuseIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void afterReuse_userRecoversByLoggingInAgain() throws Exception {
 		String stolen = register("reuse-recovery@songly.io");
-		refresh(stolen, 200);
+		rotateTwice(stolen);
 		refresh(stolen, 401);
 
 		MvcResult login = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
@@ -116,16 +164,10 @@ class RefreshTokenReuseIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void loggingOutTwice_doesNotTakeDownOtherDevices() throws Exception {
 		String phone = register("reuse-logout@songly.io");
-		MvcResult loginResult = mockMvc
-				.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
-						{"email":"reuse-logout@songly.io","password":"password123"}""")).andExpect(status().isOk())
-				.andReturn();
-		String laptop = refreshTokenOf(loginResult);
+		String laptop = login("reuse-logout@songly.io");
 
-		mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON).content("""
-				{"refreshToken":"%s"}""".formatted(phone))).andExpect(status().isNoContent());
-		mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON).content("""
-				{"refreshToken":"%s"}""".formatted(phone))).andExpect(status().isNoContent());
+		logout(phone);
+		logout(phone);
 
 		refresh(laptop, 200);
 	}

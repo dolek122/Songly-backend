@@ -88,6 +88,12 @@ services:
         sync: false
       - key: ACCOUNT_DELETION_CONFIRM_URL
         value: https://songly-backend-q7zm.onrender.com/account-deletion/confirm?token={token}
+      - key: LEGAL_OPERATOR_NAME
+        sync: false
+      - key: LEGAL_OPERATOR_ADDRESS
+        sync: false
+      - key: LEGAL_CONTACT_EMAIL
+        sync: false
       - key: STORAGE_ENDPOINT
         sync: false
       - key: STORAGE_BUCKET

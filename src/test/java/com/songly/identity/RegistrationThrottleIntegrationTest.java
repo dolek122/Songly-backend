@@ -25,7 +25,8 @@ class RegistrationThrottleIntegrationTest extends AbstractIntegrationTest {
 
 		for (int attempt = 0; attempt < 3; attempt++) {
 			mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-					{"email":"%s","password":"password123"}""".formatted(email))).andExpect(status().isAccepted());
+					{"email":"%s","password":"password123","termsAccepted":true}""".formatted(email)))
+					.andExpect(status().isAccepted());
 		}
 
 		assertThat(mails.sentTo(email)).hasSize(1);
@@ -39,7 +40,8 @@ class RegistrationThrottleIntegrationTest extends AbstractIntegrationTest {
 
 		for (int attempt = 0; attempt < 3; attempt++) {
 			mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-					{"email":"%s","password":"inne-haslo-123"}""".formatted(email))).andExpect(status().isAccepted());
+					{"email":"%s","password":"inne-haslo-123","termsAccepted":true}""".formatted(email)))
+					.andExpect(status().isAccepted());
 		}
 
 		assertThat(mails.sentTo(email)).hasSize(1);
