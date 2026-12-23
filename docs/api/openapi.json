@@ -485,6 +485,15 @@
         },
         "type" : "object"
       },
+      "FriendshipStatusResponse" : {
+        "properties" : {
+          "status" : {
+            "enum" : [ "NONE", "FRIENDS", "REQUEST_SENT", "REQUEST_RECEIVED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "GenreResponse" : {
         "properties" : {
           "id" : {
@@ -670,6 +679,9 @@
       "NowPlayingSettingsResponse" : {
         "properties" : {
           "shareWithFriends" : {
+            "type" : "boolean"
+          },
+          "spotifyConnected" : {
             "type" : "boolean"
           }
         },
@@ -3156,6 +3168,34 @@
         } ],
         "responses" : {
           "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "friend-controller" ]
+      },
+      "get" : {
+        "operationId" : "friendshipStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendshipStatusResponse"
+                }
+              }
+            },
             "description" : "OK"
           }
         },

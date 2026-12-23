@@ -18,10 +18,14 @@ class TokenIssuer {
 	}
 
 	AuthTokensResponse issueFor(User user) {
+		return issueFor(user, UUID.randomUUID());
+	}
+
+	AuthTokensResponse issueFor(User user, UUID sessionId) {
 		String accessToken = jwtService.generateAccessToken(user.getId());
 		String refreshToken = SecureTokens.generate();
 		Instant now = Instant.now();
-		Session session = new Session(UUID.randomUUID(), user.getId(), SecureTokens.hash(refreshToken), now,
+		Session session = new Session(sessionId, user.getId(), SecureTokens.hash(refreshToken), now,
 				now.plus(jwtService.getRefreshTokenTtl()));
 		sessionRepository.save(session);
 		return new AuthTokensResponse(accessToken, refreshToken, "Bearer", jwtService.getAccessTokenTtl().toSeconds());
