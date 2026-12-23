@@ -1,6 +1,7 @@
 package com.songly.nowplaying;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -153,6 +154,24 @@ class SpotifyErrorHandlingIntegrationTest extends AbstractIntegrationTest {
 		complete(user, ticket).andExpect(status().isNoContent());
 		assertThat(linkRepository.findByUserIdAndProvider(user.userId(), SpotifyProvider.NAME)).isPresent();
 		return user;
+	}
+
+	private void expectSpotifyConnected(ConnectedUser user, boolean connected) throws Exception {
+		mockMvc.perform(get("/api/v1/now-playing/settings").header("Authorization", "Bearer " + user.accessToken()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.spotifyConnected").value(connected));
+	}
+
+	@Test
+	void settings_reportSpotifyConnection_evenWhenNothingIsPlaying() throws Exception {
+		ConnectedUser user = register("spotify-settings@songly.io");
+		expectSpotifyConnected(user, false);
+
+		complete(user, callback(beginConnect(user), "auth-code")).andExpect(status().isNoContent());
+		expectSpotifyConnected(user, true);
+
+		mockMvc.perform(delete("/api/v1/now-playing/spotify").header("Authorization", "Bearer " + user.accessToken()))
+				.andExpect(status().isNoContent());
+		expectSpotifyConnected(user, false);
 	}
 
 	@Test

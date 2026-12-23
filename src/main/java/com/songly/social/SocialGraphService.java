@@ -5,6 +5,7 @@ import com.songly.social.dto.BlockedUserResponse;
 import com.songly.social.dto.FriendRequestDirection;
 import com.songly.social.dto.FriendRequestResponse;
 import com.songly.social.dto.FriendResponse;
+import com.songly.social.dto.FriendshipStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +50,7 @@ class SocialGraphService implements SocialGraph {
 		if (friendshipRepository.existsById(FriendshipId.of(requesterId, addresseeId))) {
 			throw new AlreadyFriendsException();
 		}
-		if (friendRequestRepository
-				.findByRequesterIdAndAddresseeIdAndStatus(requesterId, addresseeId, FriendRequestStatus.PENDING)
-				.isPresent()) {
+		if (hasPendingRequest(requesterId, addresseeId)) {
 			throw new FriendRequestAlreadyPendingException();
 		}
 		Instant now = Instant.now();
@@ -121,6 +120,17 @@ class SocialGraphService implements SocialGraph {
 		return page.map(
 				friendship -> new FriendResponse(friendship.otherThan(userId), names.get(friendship.otherThan(userId)),
 						avatars.get(friendship.otherThan(userId)), friendship.getCreatedAt()));
+	}
+
+	@Transactional(readOnly = true)
+	FriendshipStatus friendshipStatus(UUID userId, UUID otherUserId) {
+		if (friendshipRepository.existsById(FriendshipId.of(userId, otherUserId))) {
+			return FriendshipStatus.FRIENDS;
+		}
+		if (hasPendingRequest(userId, otherUserId)) {
+			return FriendshipStatus.REQUEST_SENT;
+		}
+		return hasPendingRequest(otherUserId, userId) ? FriendshipStatus.REQUEST_RECEIVED : FriendshipStatus.NONE;
 	}
 
 	@Transactional
@@ -204,6 +214,12 @@ class SocialGraphService implements SocialGraph {
 			throw new FriendRequestAlreadyHandledException();
 		}
 		return request;
+	}
+
+	private boolean hasPendingRequest(UUID requesterId, UUID addresseeId) {
+		return friendRequestRepository
+				.findByRequesterIdAndAddresseeIdAndStatus(requesterId, addresseeId, FriendRequestStatus.PENDING)
+				.isPresent();
 	}
 
 	private void requireUserExists(UUID userId) {

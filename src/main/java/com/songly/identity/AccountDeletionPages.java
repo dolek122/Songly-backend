@@ -56,7 +56,7 @@ final class AccountDeletionPages {
 
 				<h2>Co zostaje</h2>
 				<ul>
-				  <li>Anonimowe liczniki statystyczne (np. ile postów dodano danego dnia). Nie
+				  <li>Anonimowe liczniki statystyczne (np. ile kont założono danego dnia). Nie
 				  zawierają niczego, co wskazuje na Ciebie.</li>
 				  <li>Decyzje, które podjąłeś jako moderator społeczności (np. bany), zostają w
 				  społeczności, ale bez wskazania Ciebie jako ich autora.</li>
