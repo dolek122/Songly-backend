@@ -32,6 +32,9 @@ class Session {
 	@Column(name = "revoked_at")
 	private Instant revokedAt;
 
+	@Column(name = "replaced_by")
+	private UUID replacedBy;
+
 	protected Session() {
 	}
 
@@ -72,8 +75,17 @@ class Session {
 		return revokedAt;
 	}
 
+	public UUID getReplacedBy() {
+		return replacedBy;
+	}
+
 	public void revoke(Instant now) {
 		this.revoked = true;
 		this.revokedAt = now;
+	}
+
+	public void replaceWith(UUID successorId, Instant now) {
+		revoke(now);
+		this.replacedBy = successorId;
 	}
 }

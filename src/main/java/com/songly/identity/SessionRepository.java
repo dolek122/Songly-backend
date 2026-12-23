@@ -19,6 +19,10 @@ interface SessionRepository extends JpaRepository<Session, UUID> {
 	@Query("select s from Session s where s.refreshTokenHash = :hash")
 	Optional<Session> findByRefreshTokenHashForUpdate(@Param("hash") String refreshTokenHash);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Session s where s.id = :id")
+	Optional<Session> findByIdForUpdate(@Param("id") UUID id);
+
 	void deleteByUserId(UUID userId);
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)

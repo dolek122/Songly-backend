@@ -6,6 +6,7 @@ import com.songly.identity.dto.RefreshRequest;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,21 +94,33 @@ class AuthService {
 			throw new InvalidRefreshTokenException();
 		});
 		Instant now = Instant.now();
-		if (session.isRevoked()) {
+		boolean retried = session.isRevoked() && revokeUnusedSuccessor(session, now);
+		if (session.isRevoked() && !retried) {
 			refreshOutcome("reuse").increment();
 			int revoked = sessionRepository.revokeAllForUser(session.getUserId(), now);
 			eventPublisher.publishEvent(new UserSessionsRevokedEvent(session.getUserId()));
 			log.warn("Ponowne użycie refresh tokenu, konto: {} — odwołane sesje: {}", session.getUserId(), revoked);
 			throw new RefreshTokenReuseDetectedException();
 		}
-		if (!session.isActive(now)) {
+		if (!retried && !session.isActive(now)) {
 			refreshOutcome("expired").increment();
 			throw new InvalidRefreshTokenException();
 		}
-		session.revoke(now);
 		User user = userRepository.findById(session.getUserId()).orElseThrow(InvalidRefreshTokenException::new);
-		refreshOutcome("success").increment();
-		return tokenIssuer.issueFor(user);
+		UUID successorId = UUID.randomUUID();
+		session.replaceWith(successorId, now);
+		refreshOutcome(retried ? "retried" : "success").increment();
+		return tokenIssuer.issueFor(user, successorId);
+	}
+
+	private boolean revokeUnusedSuccessor(Session session, Instant now) {
+		if (session.getReplacedBy() == null || !now.isBefore(session.getExpiresAt())) {
+			return false;
+		}
+		Optional<Session> unused = sessionRepository.findByIdForUpdate(session.getReplacedBy())
+				.filter(successor -> successor.isActive(now));
+		unused.ifPresent(successor -> successor.revoke(now));
+		return unused.isPresent();
 	}
 
 	private Counter refreshOutcome(String outcome) {
@@ -116,8 +129,11 @@ class AuthService {
 
 	@Transactional
 	void logout(RefreshRequest request) {
-		sessionRepository.findByRefreshTokenHash(SecureTokens.hash(request.refreshToken()))
-				.ifPresent(session -> session.revoke(Instant.now()));
+		sessionRepository.findByRefreshTokenHash(SecureTokens.hash(request.refreshToken())).ifPresent(session -> {
+			Instant now = Instant.now();
+			revokeUnusedSuccessor(session, now);
+			session.revoke(now);
+		});
 	}
 
 	@Transactional

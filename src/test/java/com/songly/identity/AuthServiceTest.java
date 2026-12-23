@@ -136,13 +136,14 @@ class AuthServiceTest {
 		User user = new User(userId, "user@songly.io", "hash", Instant.now());
 		when(sessionRepository.findByRefreshTokenHashForUpdate(anyString())).thenReturn(Optional.of(session));
 		when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-		when(tokenIssuer.issueFor(any())).thenReturn(tokensWithAccess("new-access-token"));
+		when(tokenIssuer.issueFor(any(), any())).thenReturn(tokensWithAccess("new-access-token"));
 
 		AuthTokensResponse response = authService.refresh(new RefreshRequest("old-refresh-token"));
 
 		assertThat(response.accessToken()).isEqualTo("new-access-token");
 		assertThat(session.isRevoked()).isTrue();
-		verify(tokenIssuer).issueFor(user);
+		assertThat(session.getReplacedBy()).isNotNull();
+		verify(tokenIssuer).issueFor(user, session.getReplacedBy());
 	}
 
 	@Test
