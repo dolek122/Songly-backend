@@ -15,6 +15,18 @@ docker compose up -d
 
 API: http://localhost:8080, Swagger UI: http://localhost:8080/swagger-ui.html
 
+### Spotify lokalnie
+
+1. W [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) dodaj Redirect URI `http://127.0.0.1:8080/api/v1/now-playing/spotify/callback` (Spotify nie przyjmuje `localhost`), a w User Management e-mail konta Spotify do testów.
+2. Przed uruchomieniem backendu ustaw `SPOTIFY_CLIENT_ID` i `SPOTIFY_CLIENT_SECRET`.
+3. Na emulatorze Androida przekieruj port, inaczej powrót ze Spotify trafi do samego emulatora:
+
+   ```
+   adb reverse tcp:8080 tcp:8080
+   ```
+
+   Po każdym restarcie emulatora trzeba to powtórzyć.
+
 ## Testy
 
 ```
